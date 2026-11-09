@@ -382,6 +382,16 @@ static unsigned int alc269_cix_orapi_6p_init_verbs[] = {
 	0x02048002,
 	0x02050015,
 	0x02048002,
+};
+
+/*
+ * ORAPI 6P one-shot amp/stream-tag verbs (carried from cixtech/cix-linux-main
+ * 116c7cc9c): the 0x0C/0x0D mixer amp gains and the 0x02/0x03 converter
+ * stream tags are programmed once at codec creation, before the generic
+ * parser unmutes the outputs.  Re-sending them on resume would re-mute the
+ * headphone and speaker mixers, so they stay out of the replayed list.
+ */
+static unsigned int alc269_cix_orapi_6p_amp_verbs[] = {
 	/* Widget node 0x0C */
 	0x00C37080,
 	0x00270610,
@@ -389,7 +399,8 @@ static unsigned int alc269_cix_orapi_6p_init_verbs[] = {
 	0x00370610,
 };
 
-static int cix_ipbloq_hda_send_init_verbs(struct cix_ipbloq_hda *hda)
+static int cix_ipbloq_hda_send_init_verbs(struct cix_ipbloq_hda *hda,
+						 bool coef_only)
 {
 	struct azx *chip = &hda->chip;
 	struct hdac_bus *bus = azx_bus(chip);
@@ -420,6 +431,16 @@ static int cix_ipbloq_hda_send_init_verbs(struct cix_ipbloq_hda *hda)
 
 	for (i = 0; i < size; i++)
 		bus->ops->command(bus, init_verbs[i]);
+
+	/*
+	 * The ORAPI 6P amp/stream-tag verbs are one-shot: probe only.
+	 * A resume replay would re-mute the mixers (cixtech 116c7cc9c).
+	 */
+	if (!coef_only && hda->sname &&
+	    !strcmp(hda->sname, "CIX SKY1 ORAPI 6P HDA")) {
+		for (i = 0; i < ARRAY_SIZE(alc269_cix_orapi_6p_amp_verbs); i++)
+			bus->ops->command(bus, alc269_cix_orapi_6p_amp_verbs[i]);
+	}
 
 	return 0;
 }
@@ -573,7 +594,7 @@ static void cix_ipbloq_hda_probe_work(struct work_struct *work)
 		goto out_free;
 
 	/* Send init verbs before codec probe */
-	cix_ipbloq_hda_send_init_verbs(hda);
+	cix_ipbloq_hda_send_init_verbs(hda, false);
 
 	/* create codec instances */
 	err = azx_probe_codecs(chip, 8);
@@ -929,8 +950,13 @@ static int __maybe_unused cix_ipbloq_hda_resume(struct device *dev)
 		return rc;
 	snd_power_change_state(card, SNDRV_CTL_POWER_D0);
 
-	/* Resend init verbs after resume */
-	//cix_ipbloq_hda_send_init_verbs(hda);
+	/*
+	 * Resend the replay-safe init verbs after resume (cixtech 116c7cc9c):
+	 * SSID/pin/COEF writes only - the ORAPI 6P amp/stream-tag verbs would
+	 * re-mute the mixers after the generic parser has unmuted them, and the
+	 * COEF registers are not regmap-cached so they are lost on power-off.
+	 */
+	cix_ipbloq_hda_send_init_verbs(hda, true);
 
 	return 0;
 }
