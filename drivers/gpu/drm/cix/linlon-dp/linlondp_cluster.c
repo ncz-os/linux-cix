@@ -230,7 +230,7 @@ static int linlondp_cluster_acpi_child_cb(struct acpi_device *child, void *data)
 	if (ctx->idx >= LINLONDP_MAX_CLUSTER_DPUS)
 		return -EINVAL;
 
-	phys = acpi_get_first_physical_node(child);
+	phys = acpi_bus_get_primary_device(child);
 	if (!phys) {
 		/* A DPU the firmware disabled (_STA = 0) is expected. */
 		if (!child->status.present)
@@ -324,7 +324,7 @@ static int linlondp_cluster_collect_dpus_acpi_paths(struct device *dev,
 			continue;
 		}
 
-		phys = acpi_get_first_physical_node(adev);
+		phys = acpi_bus_get_primary_device(adev);
 		if (!phys) {
 			/*
 			 * Boards with fewer display pipes keep the DPU in the

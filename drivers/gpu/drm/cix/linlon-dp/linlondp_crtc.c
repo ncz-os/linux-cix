@@ -11,6 +11,7 @@
 
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
+#include <drm/drm_atomic_state_helper.h>
 #include <drm/drm_drv.h>
 #include <drm/drm_modeset_lock.h>
 #include <drm/drm_crtc_helper.h>
@@ -959,7 +960,8 @@ static void linlondp_crtc_reset(struct drm_crtc *crtc)
 	state = kzalloc(sizeof(*state), GFP_KERNEL);
 	if (state) {
 		state->en_protected_mode = false;
-		__drm_atomic_helper_crtc_reset(crtc, &state->base);
+		__drm_atomic_helper_crtc_state_init(&state->base, crtc);
+		crtc->state = &state->base;
 	}
 }
 
