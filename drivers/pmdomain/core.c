@@ -3746,7 +3746,7 @@ static int __genpd_dev_pm_attach_acpi(struct device *dev,
 
 	if (power_on) {
 		genpd_lock(pd);
-		ret = genpd_power_on(pd, 0);
+		ret = genpd_power_on(pd, dev, 0);
 		genpd_unlock(pd);
 	}
 

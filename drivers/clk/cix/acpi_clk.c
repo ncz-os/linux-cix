@@ -12,6 +12,7 @@
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/acpi.h>
+#include <acpi/acpi_bus.h>
 #include <linux/completion.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
@@ -415,7 +416,7 @@ int cix_acpi_parse_clkt_handle(acpi_handle handle, const char *name,
 			struct device *consumer_dev;
 
 			/* Get the physical (platform) device from ACPI device */
-			consumer_dev = acpi_get_first_physical_node(adev);
+			consumer_dev = acpi_bus_get_primary_device(adev);
 			if (!consumer_dev)
 				consumer_dev = &adev->dev;
 
