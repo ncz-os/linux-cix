@@ -9,6 +9,7 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
+#include <linux/io.h>
 #include <linux/pm_runtime.h>
 #include <linux/mfd/syscon.h>
 #include <linux/regmap.h>
@@ -25,6 +26,20 @@
 
 #define SKY1_AUDSS_CLK_PARENTS_CNT		4
 #define SKY1_AUDSS_NUM_CLKS			(CLK_MCLK4 + 1)
+
+/*
+ * RCSU (audio subsystem reset/clock/status unit) at 0x07000000.
+ * REMAP@0x34 = 0x20000000 : audio-ss address-window remap.
+ * TIMEOUT@0x1000 = 0x80000078 : enable (bit31) + count(0x78).  Without this
+ * the audio bus is unusable after a suspend power cycle and CRU (0x07110000)
+ * register accesses hang (resume stalls at the regmap restore).
+ */
+#define SKY1_AUDSS_RCSU_ADDR			0x07000000
+#define SKY1_AUDSS_RCSU_LEN			0x10000
+#define SKY1_AUDSS_RCSU_REMAP			0x34
+#define SKY1_AUDSS_RCSU_REMAP_VAL		0x20000000
+#define SKY1_AUDSS_RCSU_TIMEOUT			0x1000
+#define SKY1_AUDSS_RCSU_TIMEOUT_VAL		0x80000078
 
 static u32 sky1_reg_save[][2] = {
 	{ INFO_HIFI0,  0 },
@@ -532,6 +547,7 @@ struct sky1_audss_clks_devtype_data {
 struct sky1_audss_clks_priv {
 	struct device *dev;
 	struct regmap *regmap_cru;
+	void __iomem *rcsu_base;
 	struct reset_control *rst_noc;
 	struct clk *clks[SKY1_AUDSS_CLK_PARENTS_CNT];
 	const struct sky1_audss_clks_devtype_data *devtype_data;
@@ -1129,6 +1145,19 @@ static int sky1_audss_clk_probe(struct platform_device *pdev)
 		return ret;
 	}
 
+	/*
+	 * Map the RCSU and initialize REMAP + TIMEOUT.  Without TIMEOUT the
+	 * audio bus is unusable after a suspend power cycle (CRU accesses hang).
+	 */
+	priv->rcsu_base = devm_ioremap(dev, SKY1_AUDSS_RCSU_ADDR,
+				       SKY1_AUDSS_RCSU_LEN);
+	if (!priv->rcsu_base)
+		return dev_err_probe(dev, -ENOMEM, "failed to map RCSU\n");
+	writel(SKY1_AUDSS_RCSU_REMAP_VAL,
+	       priv->rcsu_base + SKY1_AUDSS_RCSU_REMAP);
+	writel(SKY1_AUDSS_RCSU_TIMEOUT_VAL,
+	       priv->rcsu_base + SKY1_AUDSS_RCSU_TIMEOUT);
+
 	pm_runtime_get_noresume(dev);
 	pm_runtime_set_active(dev);
 	pm_runtime_enable(dev);
@@ -1258,6 +1287,13 @@ static int __maybe_unused sky1_audss_clk_runtime_resume(struct device *dev)
 		sky1_audss_clks_disable(priv);
 		return ret;
 	}
+
+	/*
+	 * Re-arm RCSU REMAP + TIMEOUT after a power cycle, before touching the
+	 * CRU: without TIMEOUT the CRU register restore below hangs the bus.
+	 */
+	writel(SKY1_AUDSS_RCSU_REMAP_VAL, priv->rcsu_base + SKY1_AUDSS_RCSU_REMAP);
+	writel(SKY1_AUDSS_RCSU_TIMEOUT_VAL, priv->rcsu_base + SKY1_AUDSS_RCSU_TIMEOUT);
 
 	spin_lock_irqsave(&priv->lock, flags);
 	for (i = 0; i < devtype_data->reg_save_size; i++)
