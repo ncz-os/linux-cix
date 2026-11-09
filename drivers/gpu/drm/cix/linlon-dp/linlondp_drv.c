@@ -11,7 +11,7 @@
 #include <linux/component.h>
 #include <linux/pm_runtime.h>
 #include <linux/aperture.h>
-#include <drm/drm_fb_helper.h>
+#include <drm/clients/drm_fbdev_helper.h>
 #include <drm/drm_module.h>
 #include <drm/drm_of.h>
 #include <drm/clients/drm_client_setup.h>

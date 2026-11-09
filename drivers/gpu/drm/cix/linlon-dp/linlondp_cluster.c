@@ -45,7 +45,7 @@
 
 #include <drm/drm_atomic.h>
 #include <drm/drm_connector.h>
-#include <drm/drm_fb_helper.h>
+#include <drm/clients/drm_fbdev_helper.h>
 #include <drm/clients/drm_client_setup.h>
 #include <drm/drm_fbdev_dma.h>
 #include <drm/drm_module.h>
