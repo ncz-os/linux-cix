@@ -857,7 +857,7 @@ static unsigned int acpi_fwnode_get_args_count(struct fwnode_handle *fwnode,
 
 	ret = acpi_data_get_property(data, nargs_prop, ACPI_TYPE_INTEGER, &obj);
 	if (ret)
-		return 0;
+		return acpi_cells_override_firmware_quirk(fwnode, nargs_prop);
 
 	return obj->integer.value;
 }

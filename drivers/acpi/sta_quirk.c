@@ -92,3 +92,47 @@ bool acpi_sta_override_firmware_quirk(struct acpi_device *adev,
 
 	return false;
 }
+
+/*
+ * Old CIX firmware describes the SCMI performance protocol node (CIXHA008)
+ * without "#power-domain-cells", even though consumers encode the domain
+ * index right after the reference:
+ *
+ *	Package () { "power-domains", Package () { \_SB.SCMI.DVFS, 8 } }
+ *
+ * acpi_get_ref_args() takes the argument count from the provider and thus
+ * resolves it to zero, so the index is dropped and every consumer ends up
+ * on domain 0 (gpu_core).  Report the single cell the binding requires,
+ * which is also what firmware built after the ACPI2.0 migration declares
+ * explicitly.
+ */
+static const struct cix_cells_quirk {
+	const char *hid;
+	const char *prop;
+	unsigned int cells;
+} cix_cells_quirk[] = {
+	{ "CIXHA008", "#power-domain-cells", 1 },
+};
+
+unsigned int acpi_cells_override_firmware_quirk(struct fwnode_handle *fwnode,
+						const char *cells_prop)
+{
+	struct acpi_device *adev = to_acpi_device_node(fwnode);
+	const char *hid;
+	int i;
+
+	if (!adev || !cells_prop)
+		return 0;
+
+	hid = acpi_device_hid(adev);
+	if (!hid)
+		return 0;
+
+	for (i = 0; i < ARRAY_SIZE(cix_cells_quirk); i++) {
+		if (!strcmp(hid, cix_cells_quirk[i].hid) &&
+		    !strcmp(cells_prop, cix_cells_quirk[i].prop))
+			return cix_cells_quirk[i].cells;
+	}
+
+	return 0;
+}

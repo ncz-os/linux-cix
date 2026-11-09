@@ -130,6 +130,8 @@ bool acpi_device_is_first_physical_node(struct acpi_device *adev,
 int acpi_bus_register_early_device(int type);
 bool acpi_sta_override_firmware_quirk(struct acpi_device *adev,
 				       unsigned long long *status);
+unsigned int acpi_cells_override_firmware_quirk(struct fwnode_handle *fwnode,
+						const char *cells_prop);
 
 /* --------------------------------------------------------------------------
                      Device Matching and Notification
