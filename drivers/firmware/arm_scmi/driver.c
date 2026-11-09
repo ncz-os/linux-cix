@@ -2075,7 +2075,7 @@ err_xfer:
 	ph->xops->xfer_put(ph, t);
 
 err_out:
-	dev_warn(ph->dev,
+	dev_dbg(ph->dev,
 		 "Failed to get FC for protocol %X [MSG_ID:%u / RES_ID:%u] - ret:%d. Using regular messaging.\n",
 		 pi->proto->id, message_id, domain, ret);
 }
@@ -2903,30 +2903,41 @@ static int scmi_channels_setup(struct scmi_info *info)
 {
 	int ret, idx;
 	struct fwnode_handle *fwnode = dev_fwnode(info->dev);
+	struct fwnode_handle *child;
 
 	/* Initialize a common generic channel at first */
 	ret = scmi_txrx_setup(info, fwnode, SCMI_PROTOCOL_BASE);
 	if (ret)
 		return ret;
 
-	if (!is_acpi_node(fwnode)) {
-		fwnode_for_each_available_child_node_scoped(fwnode, child) {
-			u32 prot_id;
+	/*
+	 * Walk the protocol children carrying "reg" - works both for DT
+	 * nodes and for ACPI nodes which do describe protocol children.
+	 * (CIX Sky1 / NCZ)
+	 */
+	fwnode_for_each_available_child_node_scoped(fwnode, child) {
+		u32 prot_id;
 
-			if (fwnode_property_read_u32(child, "reg", &prot_id))
-				continue;
+		if (fwnode_property_read_u32(child, "reg", &prot_id))
+			continue;
 
-			if (!FIELD_FIT(MSG_PROTOCOL_ID_MASK, prot_id)) {
-				dev_err(info->dev,
-					"Out of range protocol %d\n", prot_id);
-				continue;
-			}
-
-			ret = scmi_txrx_setup(info, child, prot_id);
-			if (ret)
-				return ret;
+		if (!FIELD_FIT(MSG_PROTOCOL_ID_MASK, prot_id)) {
+			dev_err(info->dev,
+				"Out of range protocol %d\n", prot_id);
+			continue;
 		}
-	} else {
+
+		ret = scmi_txrx_setup(info, child, prot_id);
+		if (ret)
+			return ret;
+	}
+
+	/*
+	 * ACPI: the SCMI node may carry no protocol child nodes with a
+	 * "reg" property; fall back to the _DSD-described protocol list.
+	 * (CIX Sky1 / NCZ)
+	 */
+	if (is_acpi_node(fwnode)) {
 		for (idx = 0; idx < ARRAY_SIZE(scmi_dsd_info_list); idx++) {
 			int prot_id = scmi_dsd_info_list[idx].protocol_id;
 
@@ -3440,22 +3451,64 @@ static int scmi_probe(struct platform_device *pdev)
 
 	scmi_enable_matching_quirks(info);
 
-	if (!is_acpi_node(dev_fwnode(dev))) {
-		fwnode_for_each_available_child_node(dev_fwnode(dev), child) {
-			u32 prot_id;
+	/*
+	 * Walk the protocol children carrying "reg" - works both for DT
+	 * nodes and for ACPI nodes which do describe protocol children.
+	 * (CIX Sky1 / NCZ)
+	 */
+	fwnode_for_each_available_child_node(dev_fwnode(dev), child) {
+		u32 prot_id;
 
-			if (fwnode_property_read_u32(child, "reg", &prot_id))
-				continue;
+		if (fwnode_property_read_u32(child, "reg", &prot_id))
+			continue;
 
-			scmi_device_check_create(child, prot_id, info, true);
-		}
-	} else {
+		scmi_device_check_create(child, prot_id, info, true);
+	}
+
+	if (is_acpi_node(dev_fwnode(dev))) {
+		int prot_id;
+
 		for (idx = 0; idx < ARRAY_SIZE(scmi_dsd_info_list); idx++) {
-			int prot_id = scmi_dsd_info_list[idx].protocol_id;
+			prot_id = scmi_dsd_info_list[idx].protocol_id;
 
 			if (prot_id == SCMI_PROTOCOL_BASE)
 				continue;
 
+			scmi_device_check_create(dev_fwnode(dev), prot_id,
+						 info, false);
+		}
+
+		/*
+		 * ACPI: the SCMI node has no protocol child nodes carrying a
+		 * "reg" property, so the loop above activates nothing.  Fall
+		 * back to activating every protocol the firmware reports as
+		 * implemented so consumer drivers (clocks, perf, genpd, hwmon,
+		 * reset) get their scmi devices.  (CIX Sky1 / NCZ)
+		 */
+		for (prot_id = SCMI_PROTOCOL_BASE + 1;
+		     prot_id <= 0xFF; prot_id++) {
+			if (!scmi_is_protocol_implemented(handle, prot_id))
+				continue;
+			if (idr_find(&info->active_protocols, prot_id))
+				continue;
+
+			/* Set up the protocol's Tx/Rx channel before creating its
+			 * device.  Under ACPI there's no per-protocol channel node;
+			 * pass NULL fwnode so scmi_chan_setup() aliases this protocol
+			 * to the Base channel.  do_xfer() has no Base fallback outside
+			 * RAW mode, so without this the protocol has no tx_idr entry
+			 * and every xfer returns -EINVAL, silently killing genpd
+			 * (SCMI_PROTOCOL_POWER 0x11) -> GPU/NPU hang.  Skip the call
+			 * when a dedicated channel already exists (e.g. the _DSD
+			 * list above): scmi_chan_setup() would return -EEXIST and
+			 * we would wrongly skip device creation.
+			 */
+			if (!idr_find(&info->tx_idr, prot_id) &&
+			    scmi_txrx_setup(info, NULL, prot_id))
+				continue;
+
+			dev_info(dev, "ACPI: activating SCMI protocol 0x%x\n",
+				 prot_id);
 			scmi_device_check_create(dev_fwnode(dev), prot_id,
 						 info, false);
 		}

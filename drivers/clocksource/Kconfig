@@ -163,6 +163,15 @@ config RZN1_TIMER
 	    - 2 32-bit timers
 	  Two timers blocks are available in RZ/N1 SoCs.
 
+config SKY1_GPT_TIMER
+	tristate "CIX Sky1 GPT timer driver"
+	depends on HAS_IOMEM
+	depends on (ARCH_CIX || COMPILE_TEST)
+	select CLKSRC_MMIO
+	help
+	  Enables support for the CIX Sky1 General Purpose Timer,
+	  providing clocksource and clock event functionality.
+
 config SUN4I_TIMER
 	bool "Sun4i timer driver" if COMPILE_TEST
 	depends on HAS_IOMEM

@@ -14,6 +14,14 @@
 #include "pcie-cadence-lga-regs.h"
 #include "pcie-cadence-hpa-regs.h"
 
+/*
+ * Local Management Registers
+ */
+#define CDNS_PCIE_IP_REG_BANK_BASE		0x1000
+#define CDNS_PCIE_IP_CFG_CTRL_REG_BANK_BASE 	0x4c00
+#define CDNS_PCIE_IP_AXI_SLAVE_BASE		0x9000
+#define CDNS_PCIE_IP_AXI_MASTER_COMMON_BASE	0xb000
+
 #define CDNS_PCIE_LGA_LTSSM_STATUS_MASK	GENMASK(29, 24)
 #define CDNS_PCIE_HPA_LTSSM_STATUS_MASK	GENMASK(27, 20)
 
@@ -622,6 +630,7 @@ static inline bool cdns_pcie_link_up(struct cdns_pcie *pcie)
 int cdns_pcie_host_link_setup(struct cdns_pcie_rc *rc);
 int cdns_pcie_host_init(struct cdns_pcie_rc *rc);
 int cdns_pcie_host_setup(struct cdns_pcie_rc *rc);
+int cdns_pcie_hpa_host_restore(struct cdns_pcie_rc *rc);
 void cdns_pcie_host_disable(struct cdns_pcie_rc *rc);
 void __iomem *cdns_pci_map_bus(struct pci_bus *bus, unsigned int devfn,
 			       int where);
@@ -639,6 +648,11 @@ static inline int cdns_pcie_host_init(struct cdns_pcie_rc *rc)
 }
 
 static inline int cdns_pcie_host_setup(struct cdns_pcie_rc *rc)
+{
+	return 0;
+}
+
+static inline int cdns_pcie_hpa_host_restore(struct cdns_pcie_rc *rc)
 {
 	return 0;
 }

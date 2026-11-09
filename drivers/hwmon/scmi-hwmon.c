@@ -326,11 +326,10 @@ static int scmi_hwmon_probe(struct scmi_device *sdev)
 			type = scmi_types[sensor->type];
 			idx = --nr_count[type];
 			ret = sensor_ops->config_set(ph, sensor->id, sensor_config);
-			if (ret) {
-				dev_err(dev, "Error enabling sensor %s. err=%d\n",
+			if (ret)
+				dev_dbg(dev,
+					"Sensor %s: optional config_set unsupported by firmware, err=%d (continuing without it)\n",
 					sensor->name, ret);
-				continue;
-			}
 			*(scmi_sensors->info[type] + idx) = sensor;
 			break;
 		}

@@ -985,6 +985,7 @@ struct arm_smmu_device {
  * invalidated CONT
  */
 #define ARM_SMMU_OPT_FULL_CONT_RANGE_INV (1 << 6)
+#define ARM_SMMU_OPT_PCIE_ATS_OVERRIDE	(1 << 7)
 	u32				options;
 
 	struct arm_smmu_cmdq		cmdq;
