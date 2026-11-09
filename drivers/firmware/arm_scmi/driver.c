@@ -3456,7 +3456,7 @@ static int scmi_probe(struct platform_device *pdev)
 	 * nodes and for ACPI nodes which do describe protocol children.
 	 * (CIX Sky1 / NCZ)
 	 */
-	fwnode_for_each_available_child_node(dev_fwnode(dev), child) {
+	fwnode_for_each_available_child_node_scoped(dev_fwnode(dev), child) {
 		u32 prot_id;
 
 		if (fwnode_property_read_u32(child, "reg", &prot_id))
