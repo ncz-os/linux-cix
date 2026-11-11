@@ -86,6 +86,15 @@ mailbox_chan_available(struct fwnode_handle *fwnode, int prot_id, int idx)
 	struct fwnode_reference_args fwnode_args;
 
 	/*
+	 * CIX Sky1 ACPI (CIXHA006): the single SCMI node describes only the
+	 * Base protocol channel. Report no dedicated channel for any other
+	 * protocol so that scmi_chan_setup() aliases it to the Base channel
+	 * instead of requesting the same mailbox a second time.
+	 */
+	if (is_acpi_node(fwnode) && prot_id != SCMI_PROTOCOL_BASE)
+		return false;
+
+	/*
 	 * Just check if bidirrectional channels are involved, and check the
 	 * index accordingly; proper full validation will be made later
 	 * in mailbox_chan_setup().
@@ -94,8 +103,12 @@ mailbox_chan_available(struct fwnode_handle *fwnode, int prot_id, int idx)
 	if (num_mb == 3 && idx == 1)
 		idx = 2;
 
-	return !fwnode_property_get_reference_args(fwnode, "mboxes",
-					   "#mbox-cells", 1, idx, &fwnode_args);
+	if (fwnode_property_get_reference_args(fwnode, "mboxes", "#mbox-cells",
+					       1, idx, &fwnode_args))
+		return false;
+
+	fwnode_handle_put(fwnode_args.fwnode);
+	return true;
 }
 
 /**
