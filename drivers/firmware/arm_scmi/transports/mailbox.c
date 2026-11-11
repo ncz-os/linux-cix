@@ -93,8 +93,13 @@ static bool mailbox_chan_available(struct fwnode_handle *fwnode, int idx)
 	if (num_mb == 3 && idx == 1)
 		idx = 2;
 
-	return !fwnode_property_get_reference_args(fwnode, "mboxes",
-					   "#mbox-cells", 1, idx, &fwnode_args);
+	if (fwnode_property_get_reference_args(fwnode, "mboxes", "#mbox-cells",
+					       1, idx, &fwnode_args))
+		return false;
+
+	/* fwnode_property_get_reference_args() took a reference; drop it. */
+	fwnode_handle_put(fwnode_args.fwnode);
+	return true;
 }
 
 /**
