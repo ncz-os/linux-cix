@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Sinty compute kernel module (singularityos-lab)
+#
+
+config SINTY_COMPUTE
+	tristate "Sinty compute: versioned memory ranges (Sinty OS)"
+	default n
+	help
+	  Kernel module from singularityos-lab/sinty-compute (upstream main
+	  f0bd1e91f8c9). Exposes /dev/sinty-compute and tracks memory ranges
+	  per process; bumps a range generation when the kernel discards or
+	  replaces its pages (mmu_notifier). Counters and the global switch
+	  live in /sys/kernel/sinty_compute. The upstream sinty-computed daemon
+	  drives it unchanged.
