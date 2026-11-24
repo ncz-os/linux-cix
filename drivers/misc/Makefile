@@ -74,3 +74,5 @@ obj-$(CONFIG_INTEL_SSEI)	+= issei/
 obj-$(CONFIG_TC9564_PCI)	+= tc9564-pci.o
 
 obj-$(CONFIG_SINTY_COMPUTE)	+= sinty_compute/
+
+obj-$(CONFIG_SINTY_SCHEDULER)	+= sinty_scheduler/

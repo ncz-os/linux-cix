@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Sinty scheduler kernel module (singularityos-lab)
+#
+
+config SINTY_SCHEDULER
+	tristate "Sinty latency-target I/O scheduler (Sinty OS)"
+	default n
+	depends on BLK_DEV_BSG
+	help
+	  Kernel module from singularityos-lab/sinty-scheduler (upstream main
+	  f94210b3d2f0). A blk-mq elevator ("sinty") with interactive / normal /
+	  background request classes and latency-targeted cuts. Counters live
+	  in /sys/block/*/queue/iosched/; the cgroup class table is
+	  /sys/kernel/sinty_scheduler/classes. The upstream sinty-schedd daemon
+	  drives it unchanged.
